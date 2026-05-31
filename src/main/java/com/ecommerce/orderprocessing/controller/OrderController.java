@@ -29,7 +29,7 @@ import jakarta.validation.Valid;
 @RequestMapping("/api/v1/orders")
 @Tag(
         name = "Order Management",
-        description = "APIs for creating orders, checking order details, updating order status, and cancelling pending orders."
+        description = "APIs for creating orders, checking order details, updating order status, and cancelling pending or processing orders."
 )
 public class OrderController {
 
@@ -39,7 +39,8 @@ public class OrderController {
     @PostMapping
     @Operation(
             summary = "Create a new order",
-            description = "Creates a customer order with one or more items. The created order starts in PENDING status."
+            description = "Creates a customer order with one or more items. The created order starts in PENDING status. "
+                    + "Provide an Idempotency-Key header to avoid duplicate order creation on retries."
     )
     public ResponseEntity<OrderResponse> createOrder(
         @Valid @RequestBody CreateOrderRequest request
@@ -101,7 +102,7 @@ public class OrderController {
     @PostMapping("/{orderId}/cancel")
     @Operation(
             summary = "Cancel an order",
-            description = "Cancels an order only if its current status is PENDING."
+            description = "Cancels an order only if its current status is PENDING or PROCESSING."
     )
     public ResponseEntity<OrderResponse> cancelOrder(
             @PathVariable Long orderId

@@ -9,9 +9,12 @@ import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.ecommerce.orderprocessing.config.RedisConfig;
 import com.ecommerce.orderprocessing.dto.request.CreateOrderItemRequest;
 import com.ecommerce.orderprocessing.dto.request.CreateOrderRequest;
 import com.ecommerce.orderprocessing.dto.response.OrderItemResponse;
@@ -30,6 +33,7 @@ public class OrderService {
 
     private static final Logger log = LoggerFactory.getLogger(OrderService.class);
     private static final Map<OrderStatus, Set<OrderStatus>> ALLOWED_TRANSITIONS = buildAllowedTransitions();
+    private static final Set<OrderStatus> CANCELLABLE_STATUSES = EnumSet.of(OrderStatus.PENDING, OrderStatus.PROCESSING);
 
     @Autowired
     private OrderRepository orderRepository;
@@ -48,6 +52,7 @@ public class OrderService {
         }
 
         order.recalculateTotal();
+
         Order savedOrder = orderRepository.save(order);
 
         log.info("Order created successfully. orderId={}, status={}, totalAmount={}",
@@ -82,6 +87,7 @@ public class OrderService {
 
 
     @Transactional(readOnly = true)
+    @Cacheable(cacheNames = RedisConfig.ORDER_BY_ID_CACHE, key = "#orderId")
     public OrderResponse getOrderById(Long orderId) {
         log.info("Fetching order details for orderId={}", orderId);
         return mapToResponse(findOrderWithItems(orderId));
@@ -100,6 +106,7 @@ public class OrderService {
     }
 
 
+    @CacheEvict(cacheNames = RedisConfig.ORDER_BY_ID_CACHE, key = "#orderId")
     public OrderResponse updateOrderStatus(Long orderId, OrderStatus nextStatus) {
         Order order = findOrderWithItems(orderId);
         log.info("Updating order status. orderId={}, currentStatus={}, requestedStatus={}",
@@ -131,15 +138,17 @@ public class OrderService {
     }
 
 
+    @CacheEvict(cacheNames = RedisConfig.ORDER_BY_ID_CACHE, key = "#orderId")
     public OrderResponse cancelOrder(Long orderId) {
         Order order = findOrderWithItems(orderId);
-        if (order.getStatus() != OrderStatus.PENDING) {
+
+        if (!CANCELLABLE_STATUSES.contains(order.getStatus())) {
             log.warn("Order cancellation rejected. orderId={}, currentStatus={}", orderId, order.getStatus());
-            throw new InvalidOrderStateException("Only pending orders can be cancelled");
+            throw new InvalidOrderStateException("Only pending or processing orders can be cancelled");
         }
 
-        log.info("Cancelling pending order. orderId={}", orderId);
-        int updatedRows = orderRepository.updateOrderStatus(orderId, OrderStatus.PENDING, OrderStatus.CANCELLED);
+        log.info("Cancelling order. orderId={}, currentStatus={}", orderId, order.getStatus());
+        int updatedRows = orderRepository.updateOrderStatus(orderId, order.getStatus(), OrderStatus.CANCELLED);
         if (updatedRows == 0) {
             log.warn("Order cancellation failed at persistence layer. orderId={}", orderId);
             throw new InvalidOrderStateException("Order could not be cancelled");
@@ -150,6 +159,7 @@ public class OrderService {
     }
 
 
+    @CacheEvict(cacheNames = RedisConfig.ORDER_BY_ID_CACHE, allEntries = true)
     public int movePendingOrdersToProcessing() {
         log.info("Running scheduled order status update for pending orders");
         int updatedRows = orderRepository.updateOrdersByCurrentStatus(

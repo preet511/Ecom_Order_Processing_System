@@ -1,5 +1,25 @@
 {"properties": [{
   "name": "order.processing.pending-to-processing-cron",
   "type": "java.lang.String",
-  "description": "A description for 'order.processing.pending-to-processing-cron'"
+  "description": "Cron expression for moving pending orders to processing."
+},
+{
+  "name": "app.cache.redis.ttl",
+  "type": "java.time.Duration",
+  "description": "Default time-to-live for Redis-backed cache entries."
+},
+{
+  "name": "app.idempotency.ttl",
+  "type": "java.time.Duration",
+  "description": "How long create-order idempotency records stay in Redis."
+},
+{
+  "name": "app.rate-limit.max-requests",
+  "type": "java.lang.Long",
+  "description": "Maximum number of requests allowed within the configured rate limit window."
+},
+{
+  "name": "app.rate-limit.window-seconds",
+  "type": "java.lang.Long",
+  "description": "Length of the rate limit window in seconds."
 }]}
