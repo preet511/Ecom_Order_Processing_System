@@ -13,12 +13,15 @@ A Spring Boot 3 backend for managing ecommerce orders. The service lets clients 
 - Automatically move `PENDING` orders to `PROCESSING` on a cron schedule
 - Validate requests and return structured error responses
 - Explore and test APIs through Swagger UI
+- Optional Keycloak-based OAuth2 login, with Google/Microsoft/Facebook handled through Keycloak identity brokering
 
 ## Tech Stack
 
 - Java 17
 - Spring Boot 3.5.14
 - Spring Web
+- Spring Security
+- Spring OAuth2 Client
 - Spring Data JPA
 - Spring Validation
 - Spring Boot Actuator
@@ -110,6 +113,7 @@ Current runtime properties from [`application.properties`](src/main/resources/ap
 | `spring.sql.init.schema-locations` | `classpath:sql/order_processing_schema.sql` | Schema bootstrap script |
 | `springdoc.api-docs.path` | `/api-docs` | OpenAPI JSON endpoint |
 | `springdoc.swagger-ui.path` | `/swagger-ui.html` | Swagger UI endpoint |
+| `app.security.oauth2.enabled` | `false` | Keeps OAuth disabled in the default profile |
 | `order.processing.pending-to-processing-cron` | `0 */5 * * * *` | Moves pending orders to processing every 5 minutes |
 
 ### Start the App
@@ -118,6 +122,12 @@ Using Maven wrapper on Windows:
 
 ```powershell
 .\mvnw.cmd spring-boot:run
+```
+
+Enable OAuth with the dedicated profile:
+
+```powershell
+.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=oauth"
 ```
 
 Or package and run:
@@ -132,6 +142,63 @@ Once started, the API will be available at:
 - Base URL: `http://localhost:8090`
 - Swagger UI: `http://localhost:8090/swagger-ui.html`
 - OpenAPI JSON: `http://localhost:8090/api-docs`
+- OAuth login trigger: `http://localhost:8090/api/v1/auth/login`
+- Logged-in user details: `http://localhost:8090/api/v1/auth/me`
+
+## Keycloak OAuth2 Setup
+
+This project now supports OAuth2 login through Keycloak. The application integrates with Keycloak only; Google, Microsoft, Facebook, and similar providers must be added inside the Keycloak admin console as external identity providers.
+
+### 1. Add the required dependencies
+
+The project now includes:
+
+- `spring-boot-starter-security`
+- `spring-boot-starter-oauth2-client`
+- `spring-security-test`
+
+### 2. Create a Keycloak realm and client
+
+Create a realm such as `order-processing`, then create a confidential or public OIDC client named `order-processing-system`.
+
+Recommended client settings:
+
+- Valid redirect URI: `http://localhost:8090/login/oauth2/code/keycloak`
+- Valid post logout redirect URI: `http://localhost:8090/swagger-ui.html`
+- Web origin: `http://localhost:8090`
+
+### 3. Configure external login providers in Keycloak
+
+Inside Keycloak:
+
+- Add `Google` under Identity Providers if you want Google sign-in
+- Add `Microsoft` if you want Microsoft or Azure AD sign-in
+- Add `Facebook` if you want Facebook sign-in
+
+These provider credentials stay in Keycloak. You do not add Google/Microsoft/Facebook client secrets to this Spring Boot app.
+
+### 4. Update `application-oauth.properties`
+
+Set:
+
+```properties
+app.security.oauth2.enabled=true
+spring.security.oauth2.client.registration.keycloak.client-id=order-processing-system
+spring.security.oauth2.client.registration.keycloak.client-secret=YOUR_KEYCLOAK_CLIENT_SECRET
+spring.security.oauth2.client.provider.keycloak.issuer-uri=http://localhost:8080/realms/order-processing
+```
+
+If your Keycloak client is public, leave `client-secret` blank.
+
+The OAuth client settings live in `src/main/resources/application-oauth.properties`, so the normal default profile can still start even when Keycloak is not running.
+
+### 5. Login and logout flow
+
+- Start login at `/api/v1/auth/login`
+- Check the current session at `/api/v1/auth/me`
+- Logout through `/api/v1/auth/logout`
+
+When OAuth2 is enabled, all endpoints except Swagger, login endpoints, and health endpoints require authentication.
 
 ## Database Schema
 

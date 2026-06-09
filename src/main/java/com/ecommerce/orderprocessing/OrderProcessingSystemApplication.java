@@ -9,7 +9,10 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 public class OrderProcessingSystemApplication {
 
 	public static void main(String[] args) {
-		SpringApplication.run(OrderProcessingSystemApplication.class, args);
+		//SpringApplication.run(OrderProcessingSystemApplication.class, args);
+		SpringApplication app = new SpringApplication(OrderProcessingSystemApplication.class);
+    	app.setAdditionalProfiles("oauth");
+    	app.run(args);
 	}
 
 }

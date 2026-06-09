@@ -1,4 +1,14 @@
 {"properties": [{
+  "name": "app.security.oauth2.enabled",
+  "type": "java.lang.Boolean",
+  "description": "Enables Keycloak-backed OAuth2 login for the application."
+},
+{
+  "name": "app.security.oauth2.post-logout-redirect-uri",
+  "type": "java.lang.String",
+  "description": "Where users should be sent after a Keycloak logout completes."
+},
+{
   "name": "order.processing.pending-to-processing-cron",
   "type": "java.lang.String",
   "description": "Cron expression for moving pending orders to processing."
